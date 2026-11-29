@@ -1,4 +1,4 @@
-// Explicit upload to a separately configured training project only.
+// Explicit upload to a training project; shared project requires a separate confirmation.
 import {readFileSync} from 'node:fs';
 function validate(events,product){
  if(!["food","wallet"].includes(product)||!Array.isArray(events)||events.length===0)throw Error("Invalid data or product");
@@ -15,10 +15,11 @@ if(!['--dry-run','--upload'].includes(mode))throw Error('Unknown mode');
 const events=JSON.parse(readFileSync(file,'utf8')),stats=validate(events,product);
 console.log(JSON.stringify(stats));
 if(mode==='--upload'){
+ const shared=process.env.CONFIRM_TRAINING_PROJECT==='default:919910:synthetic';
  const expected=product==='food'?'Food Delivery Simulator':'Wallet Simulator';
- if(process.env.CONFIRM_TRAINING_PROJECT!==expected)throw Error('Explicit training project confirmation required');
- const key=process.env[product==='food'?'AMPLITUDE_FOOD_TRAINING_KEY':'AMPLITUDE_WALLET_TRAINING_KEY'];
- if(!key)throw Error('Missing dedicated project key');
+ if(!shared&&process.env.CONFIRM_TRAINING_PROJECT!==expected)throw Error('Explicit training project confirmation required');
+ const key=shared?process.env.AMPLITUDE_SHARED_KEY:process.env[product==='food'?'AMPLITUDE_FOOD_TRAINING_KEY':'AMPLITUDE_WALLET_TRAINING_KEY'];
+ if(!key)throw Error('Missing project ingestion key');
  const region=process.env.AMPLITUDE_REGION;
  if(!['US','EU'].includes(region))throw Error('Set AMPLITUDE_REGION to US or EU');
  const endpoint=region==='EU'?'https://api.eu.amplitude.com/batch':'https://api2.amplitude.com/batch';
