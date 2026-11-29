@@ -1,0 +1,45 @@
+name: Approved one-time synthetic pilot import
+on:
+  push:
+    branches:
+      - training-simulator-v1
+    paths:
+      - '.github/workflows/import-practice01.yml'
+permissions:
+  contents: read
+concurrency:
+  group: amplitude-practice01-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.run_attempt == 1 && github.event.head_commit.message == 'Import approved training pilot once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node simulator/generate.mjs --self-test
+      - run: node simulator/generate.mjs simulator/food.example.json food-events.json
+      - run: node simulator/generate.mjs simulator/wallet.example.json wallet-events.json
+      - run: node simulator/upload.mjs food-events.json food --dry-run
+      - run: node simulator/upload.mjs wallet-events.json wallet --dry-run
+      - name: Import approved synthetic events into default
+        env:
+          CONFIRM_TRAINING_PROJECT: 'default:919910:synthetic'
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          const config=readFileSync('config.js','utf8');
+          const key=config.match(/amplitudeKey\s*:\s*['"]([^'"]+)['"]/)?.[1];
+          const region=config.match(/amplitudeEU\s*:\s*(true|false)/)?.[1];
+          if(!key||!region)throw Error('Missing existing public project ingestion configuration');
+          for(const product of ['food','wallet']){
+            const result=spawnSync(process.execPath,['simulator/upload.mjs',product+'-events.json',product,'--upload'],{stdio:'inherit',env:{...process.env,AMPLITUDE_SHARED_KEY:key,AMPLITUDE_REGION:region==='true'?'EU':'US'}});
+            if(result.status!==0)throw Error('Upload stopped; reconcile before retry');
+          }
+          NODE
