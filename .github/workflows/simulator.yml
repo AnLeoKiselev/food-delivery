@@ -1,0 +1,27 @@
+name: Simulator dry run
+on:
+  pull_request:
+    paths:
+      - 'simulator/**'
+      - '.github/workflows/simulator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node simulator/generate.mjs --self-test
+      - run: node simulator/generate.mjs simulator/food.example.json food-events.json
+      - run: node simulator/generate.mjs simulator/wallet.example.json wallet-events.json
+      - run: node simulator/upload.mjs food-events.json food --dry-run
+      - run: node simulator/upload.mjs wallet-events.json wallet --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-events
+          path: '*-events.json'
+          retention-days: 3

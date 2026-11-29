@@ -1,0 +1,11 @@
+{
+  "users": 100,
+  "days": 90,
+  "seed": 42,
+  "start": "2026-08-31",
+  "run": "practice01",
+  "returnRate": 0.16,
+  "checkoutA": 0.75,
+  "checkoutB": 0.65,
+  "product": "food"
+}
