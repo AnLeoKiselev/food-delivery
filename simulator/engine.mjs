@@ -2,7 +2,7 @@
 export function generate(c){
  const {product,users,days,start,run,seed,split=50,feeB=1,scenario='baseline'}=c;
  const day=86400000,base=Date.parse(start+'T00:00:00Z');
- if(!['food','wallet'].includes(product)||!Number.isInteger(users)||users<100||users>10000||!Number.isInteger(days)||days<1||days>90||!Number.isFinite(base)||new Date(base).toISOString().slice(0,10)!==start||base+days*day>Date.now()+day||!/^[a-zA-Z0-9_-]{1,40}$/.test(run)||!Number.isSafeInteger(seed)||!Number.isInteger(split)||split<1||split>99||!Number.isFinite(feeB)||feeB<0||feeB>10||!['baseline','incident','challenge'].includes(scenario))throw Error('Проверьте настройки симуляции и даты.');
+ if(!['food','wallet'].includes(product)||!Number.isInteger(users)||users<100||users>10000||!Number.isInteger(days)||days<1||days>90||!Number.isFinite(base)||new Date(base).toISOString().slice(0,10)!==start||base+days*day>Math.floor(Date.now()/day)*day||!/^[a-zA-Z0-9_-]{1,40}$/.test(run)||!Number.isSafeInteger(seed)||!Number.isInteger(split)||split<1||split>99||!Number.isFinite(feeB)||feeB<0||feeB>10||!['baseline','incident','challenge'].includes(scenario))throw Error('Проверьте настройки симуляции и даты.');
  let state=seed>>>0;const rand=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296};
  const pick=a=>a[Math.floor(rand()*a.length)],clamp=p=>Math.max(0,Math.min(1,p)),roll=p=>rand()<clamp(p);
  const catalog=[['pech','margherita',8],['pech','pepperoni',10],['pech','cheese',11],['bowl','poke',12],['bowl','hawaii',11],['bowl','teriyaki',12],['udon','udon',10],['udon','katsudon',11]];
@@ -10,7 +10,7 @@ export function generate(c){
  const xp=product==='food'?'delivery_fee':'wallet_onboarding';
  const experimentId='sim_'+run+'_'+xp;
  // Challenge behavior is deterministic for the chosen seed; not historical evidence.
- const hidden=scenario==='challenge'?pick(['assortment','outage','price','retention']):scenario==='incident'?'outage':'none';
+ const hidden=scenario==='challenge'?pick(product==='food'?['assortment','outage','price','retention']:['outage','retention','onboarding']):scenario==='incident'?'outage':'none';
  for(let i=0;i<users;i++){
   const id='sim_'+product+'_'+run+'_'+i,group=roll(split/100)?'B':'A',m=summary[group];m.users++;
   const seg=pick(['price_sensitive','convenience','loyal']),source=pick(['organic','paid_search','referral']),device=pick(['Android','iOS','Web']),joined=Math.floor(rand()*days*.65);
@@ -53,7 +53,7 @@ export function generate(c){
     if(d===joined)emit('experiment_exposed',{exposure_event:'wallet_screen_viewed',screen:'welcome'});
     if(!registered){if(!roll(.79))continue;registered=true;emit('wallet_registered')}
     if(!card){
-     if(!roll(group==='B'?.91:.70))continue;
+     if(!roll((group==='B'?.91:.70)-(hidden==='onboarding'&&seg==='convenience'?.25:0)))continue;
      emit('wallet_screen_viewed',{screen:'add'});emit('wallet_add_card_started');
      if(!roll(.73))continue;card=true;emit('wallet_card_added',{card_type:'touch'});
     }
