@@ -20,6 +20,7 @@ const variant = (() => {
   return v;
 })();
 
+const deliveryFee = window.PMLab?.fee(DELIVERY) ?? DELIVERY;
 const count = () => Object.values(store.cart).reduce((a, b) => a + b, 0);
 const subtotal = () => Object.entries(store.cart).reduce((a, [id, n]) => a + dishes[id].price * n, 0);
 const cartRestaurant = () => { const id = Object.keys(store.cart)[0]; return id ? dishes[id].restaurant : null; };
@@ -35,11 +36,11 @@ function cards() {
   const q = query.trim().toLowerCase();
   const list = RESTAURANTS.filter(r => (category === 'Все' || r.category === category) &&
     (!q || [r.name, r.kitchen, ...r.dishes.map(d => d.name)].join(' ').toLowerCase().includes(q)));
-  return list.map(r => `<a class="card rest" href="#/r/${r.id}"><div class="restaurant-photo">${img(r.photo,'wide',r.name)}<span class="eta">${ico('clock')} ${r.time}</span></div><div class="rest-copy"><div class="line"><b>${r.name}</b><span class="rest-arrow">${ico('arrow')}</span></div><small>${r.kitchen}</small><div class="line sep"><span>Доставка ${DELIVERY} €</span><strong>от ${Math.min(...r.dishes.map(d => d.price))} €</strong></div></div></a>`).join('')
+  return list.map(r => `<a class="card rest" href="#/r/${r.id}"><div class="restaurant-photo">${img(r.photo,'wide',r.name)}<span class="eta">${ico('clock')} ${r.time}</span></div><div class="rest-copy"><div class="line"><b>${r.name}</b><span class="rest-arrow">${ico('arrow')}</span></div><small>${r.kitchen}</small><div class="line sep"><span>Доставка ${deliveryFee} €</span><strong>от ${Math.min(...r.dishes.map(d => d.price))} €</strong></div></div></a>`).join('')
     || '<p class="empty">Ничего не нашлось. Измените запрос или категорию.</p>';
 }
 function feed() {
-  app.innerHTML = `<header class="top"><div class="line address-line"><div class="address">${ico('pin')}<div><small>Доставим по адресу</small><strong>Via Roma, 1</strong></div></div><span class="brand-mark" aria-label="Доставка еды">ед.</span></div><h1>Что будем<br>есть сегодня?</h1><label class="search-box">${ico('search')}<input id="q" type="search" aria-label="Поиск" placeholder="Блюдо или ресторан"></label></header>
+  app.innerHTML = `<header class="top"><div class="line address-line"><div class="address">${ico('pin')}<div><small>Доставим по адресу</small><strong>Via Roma, 1</strong></div></div><button class="brand-mark" style="border:0;cursor:pointer;font-size:13px;letter-spacing:0" type="button" data-pm-lab aria-label="Открыть PM Lab">PM</button></div><h1>Что будем<br>есть сегодня?</h1><label class="search-box">${ico('search')}<input id="q" type="search" aria-label="Поиск" placeholder="Блюдо или ресторан"></label></header>
   <div class="chips">${['Все','Италия','Япония','Боулы'].map(c=>`<button data-cat="${c}" class="${c===category?'on':''}"><span aria-hidden="true">${categoryIcons[c]}</span>${c}</button>`).join('')}</div>
   <main><div class="feed-heading"><h2>Рестораны</h2><small>Выбирайте по вкусу</small></div><div id="list" class="restaurant-list">${cards()}</div></main>${nav()}`;
   const q = document.getElementById('q'); q.value = query;
@@ -48,18 +49,18 @@ function feed() {
 }
 const stepper = (id) => `<div class="step"><button data-remove="${id}" aria-label="Убрать: ${dishes[id].name}">−</button><span>${store.cart[id]}</span><button data-add="${id}" aria-label="Добавить: ${dishes[id].name}">+</button></div>`;
 function menu(r) {
-  app.innerHTML = head('#/',r.name)+`<main class="menu-main"><div class="menu-hero">${img(r.photo,'hero',r.name)}<span class="eta">${ico('clock')} ${r.time}</span></div><div class="restaurant-intro"><h2>${r.name}</h2><small>${r.kitchen} · Доставка ${DELIVERY} €</small></div><h2 class="section-title">Меню</h2><div class="dish-grid">${r.dishes.map(d=>`<div class="card dish">${img(d.photo,'thumb',d.name)}<div class="info"><b>${d.name}</b><small>${d.desc}</small><strong>${d.price} €</strong></div>${store.cart[d.id]?stepper(d.id):`<button class="plus" data-add="${d.id}" aria-label="Добавить: ${d.name}">+</button>`}</div>`).join('')}</div></main>`+
+  app.innerHTML = head('#/',r.name)+`<main class="menu-main"><div class="menu-hero">${img(r.photo,'hero',r.name)}<span class="eta">${ico('clock')} ${r.time}</span></div><div class="restaurant-intro"><h2>${r.name}</h2><small>${r.kitchen} · Доставка ${deliveryFee} €</small></div><h2 class="section-title">Меню</h2><div class="dish-grid">${r.dishes.map(d=>`<div class="card dish">${img(d.photo,'thumb',d.name)}<div class="info"><b>${d.name}</b><small>${d.desc}</small><strong>${d.price} €</strong></div>${store.cart[d.id]?stepper(d.id):`<button class="plus" data-add="${d.id}" aria-label="Добавить: ${d.name}">+</button>`}</div>`).join('')}</div></main>`+
     (count()?cta('#/cart','Корзина · '+count(),subtotal()+' €'):'');
 
 }
-const totals = () => `<div class="card totals"><div class="line"><span>Блюда</span><span>${subtotal()} €</span></div><div class="line"><span>Доставка</span><span>${DELIVERY} €</span></div><div class="line total"><span>Итого</span><span>${subtotal() + DELIVERY} €</span></div></div>`;
+const totals = () => `<div class="card totals"><div class="line"><span>Блюда</span><span>${subtotal()} €</span></div><div class="line"><span>Доставка</span><span>${deliveryFee} €</span></div><div class="line total"><span>Итого</span><span>${subtotal() + deliveryFee} €</span></div></div>`;
 function cart() {
   if (!count()) { app.innerHTML = head('#/', 'Корзина') + `<main class="empty-main"><div class="empty-state"><div class="empty-icon">${ico('basket')}</div><h2>Корзина пока пуста</h2><p>Выберите что-нибудь вкусное в меню ресторана.</p></div></main>` + cta('#/', 'К ресторанам', ''); return; }
-  app.innerHTML = head('#/r/' + cartRestaurant(), 'Корзина') + `<main><div class="card">${Object.keys(store.cart).map(id => `<div class="row">${img(dishes[id].photo, 'mini', '')}<div class="info"><b>${dishes[id].name}</b><span>${dishes[id].price} €</span></div>${stepper(id)}</div>`).join('')}</div>${totals()}</main>` + cta('#/checkout', 'Оформить заказ', subtotal() + DELIVERY + ' €');
+  app.innerHTML = head('#/r/' + cartRestaurant(), 'Корзина') + `<main><div class="card">${Object.keys(store.cart).map(id => `<div class="row">${img(dishes[id].photo, 'mini', '')}<div class="info"><b>${dishes[id].name}</b><span>${dishes[id].price} €</span></div>${stepper(id)}</div>`).join('')}</div>${totals()}</main>` + cta('#/checkout', 'Оформить заказ', subtotal() + deliveryFee + ' €');
 }
 function checkout() {
   if (!count()) return location.replace('#/cart');
-  const sum = subtotal() + DELIVERY;
+  const sum = subtotal() + deliveryFee;
   const noteField = '<label>Комментарий курьеру<input name="note" autocomplete="off" placeholder="Этаж, домофон"></label>';
   app.innerHTML = head('#/cart', 'Оформление') + `<form id="order" class="amp-mask"><main>
   <div class="card fields"><label>Адрес<input name="address" required autocomplete="off" placeholder="Можно вымышленный"></label>${variant === 'A'
@@ -74,7 +75,7 @@ function checkout() {
     e.preventDefault();
     const r = RESTAURANTS.find(x => x.id === cartRestaurant());
     store.order = { restaurant: r.name, time: r.time, sum };
-    Analytics.track('order_completed', { transaction_id: String(Date.now()), restaurant_id: r.id, items_count: count(), value: sum, currency: 'EUR', delivery_fee: DELIVERY, payment_method: new FormData(f).get('pay'), checkout_variant: variant });
+    Analytics.track('order_completed', { transaction_id: String(Date.now()), restaurant_id: r.id, items_count: count(), value: sum, currency: 'EUR', delivery_fee: deliveryFee, payment_method: new FormData(f).get('pay'), checkout_variant: variant });
     store.cart = {}; save(); location.hash = '#/done';
   };
 }
@@ -83,7 +84,7 @@ function done() {
   app.innerHTML = `<header class="done"><span class="success-icon">${ico('check')}</span><h1>Заказ принят!</h1><p>${o.restaurant} · доставка ${o.time}</p></header><main><ol class="card status"><li class="on">Принят</li><li>Готовится</li><li>В пути</li><li>Доставлен</li></ol><div class="card line"><span>Сумма</span><strong>${o.sum} €</strong></div><small>Это демонстрация: еда не приедет.</small></main>` + cta('#/', 'К ресторанам', '');
 }
 function credits() {
-  app.innerHTML = head('#/', 'О проекте') + `<main><p>Учебный проект по продуктовой аналитике. Рестораны, цены и заказы вымышленные.</p><h2>Фото (Wikimedia Commons)</h2>${Object.values(PHOTOS).map(p => `<p class="card"><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}">${p.file}</a><br><small>${p.author} · ${p.license} · при показе обрезано по размеру блока</small></p>`).join('')}</main>`;
+  app.innerHTML = head('#/', 'О проекте') + `<main><button class="pm-entry" data-pm-lab>PM Lab · Аналитика и эксперименты</button><p>Учебный проект по продуктовой аналитике. Рестораны, цены и заказы вымышленные.</p><h2>Фото (Wikimedia Commons)</h2>${Object.values(PHOTOS).map(p => `<p class="card"><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}">${p.file}</a><br><small>${p.author} · ${p.license} · при показе обрезано по размеру блока</small></p>`).join('')}</main>`;
 }
 function view() {
   const [, page, id] = location.hash.split('/');
@@ -96,7 +97,7 @@ function trackView() {
   const base = { items_count: count(), value: subtotal(), currency: 'EUR' };
   if (!page) Analytics.track('restaurant_list_viewed');
   else if (page === 'r') Analytics.track('restaurant_opened', { restaurant_id: id });
-  else if (page === 'cart') Analytics.track('cart_viewed', { ...base, delivery_fee: DELIVERY });
+  else if (page === 'cart') Analytics.track('cart_viewed', { ...base, delivery_fee: deliveryFee });
   else if (page === 'checkout' && count()) Analytics.track('checkout_started', { ...base, checkout_variant: variant });
 }
 app.addEventListener('click', e => {
