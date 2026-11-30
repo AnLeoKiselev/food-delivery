@@ -1,0 +1,77 @@
+name: Business Simulator v2
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: 'Paste JSON copied from Business Simulator'
+        required: true
+        type: string
+      mode:
+        description: 'Dry-run validates only; import writes synthetic data to default project'
+        type: choice
+        options:
+          - dry-run
+          - import
+        default: dry-run
+      confirm:
+        description: 'For import only: type IMPORT <run> INTO 919910'
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: business-simulator-v2
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node simulator/test.mjs
+      - name: Validate configuration and generate events
+        env:
+          SIM_CONFIG: ${{ inputs.config }}
+          SIM_MODE: ${{ inputs.mode }}
+          SIM_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {writeFileSync} from 'node:fs';
+          const c=JSON.parse(process.env.SIM_CONFIG);
+          if(!/^[a-zA-Z0-9_-]{1,40}$/.test(c.run)||!['food','wallet'].includes(c.product))throw Error('Invalid configuration');
+          if(c.run==='practice01')throw Error('Reserved historical run');
+          if(process.env.SIM_MODE==='import'&&process.env.SIM_CONFIRM!=='IMPORT '+c.run+' INTO 919910')throw Error('Explicit import confirmation missing');
+          writeFileSync('sim-config.json',JSON.stringify(c),{flag:'wx'});
+          NODE
+          node simulator/run.mjs sim-config.json events.json
+      - name: Validate payload without writing to Amplitude
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          const c=JSON.parse(readFileSync('sim-config.json','utf8'));
+          const r=spawnSync(process.execPath,['simulator/upload.mjs','events.json',c.product,'--dry-run'],{stdio:'inherit'});
+          if(r.status!==0)throw Error('Dry run failed');
+          NODE
+      - name: Explicitly confirmed import
+        if: inputs.mode == 'import' && github.run_attempt == 1
+        env:
+          CONFIRM_TRAINING_PROJECT: 'default:919910:synthetic'
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import {spawnSync} from 'node:child_process';
+          const c=JSON.parse(readFileSync('sim-config.json','utf8'));
+          const config=readFileSync('config.js','utf8');
+          const key=config.match(/amplitudeKey\s*:\s*['"]([^'"]+)['"]/)?.[1];
+          const region=config.match(/amplitudeEU\s*:\s*(true|false)/)?.[1];
+          if(!key||!region)throw Error('Missing project configuration');
+          const r=spawnSync(process.execPath,['simulator/upload.mjs','events.json',c.product,'--upload'],{stdio:'inherit',env:{...process.env,AMPLITUDE_SHARED_KEY:key,AMPLITUDE_REGION:region==='true'?'EU':'US'}});
+          if(r.status!==0)throw Error('Import stopped; reconcile confirmed events before retrying');
+          NODE
