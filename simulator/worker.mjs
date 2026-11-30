@@ -1,0 +1,2 @@
+import {generate} from './engine.mjs';
+self.onmessage=e=>{try{const {events,summary,meta}=generate(e.data);self.postMessage({summary,meta,file:new Blob([JSON.stringify(events)],{type:'application/json'})})}catch(err){self.postMessage({error:err.message})}};
