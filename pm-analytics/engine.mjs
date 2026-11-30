@@ -47,16 +47,17 @@ export function funnel(events,steps,{unit='session',hours=24}={}){
 }
 export function overview(events,product){
  const users=new Set(),sessions=new Set(),converted=new Set(),daily=new Map(),counts=new Map();
- let orders=0,gmv=0,revenue=0,cost=0,margin=0,econ=0;
+ let orders=0,gmv=0,gmvCount=0,revenue=0,cost=0,margin=0,econ=0;
  for(const e of events){const k=userKey(e);users.add(k);sessions.add(sessionKey(e));mapCount(counts,e.name);
   const d=day(e.time);let t=daily.get(d);if(!t)daily.set(d,t={users:new Set(),events:0,outcomes:0});t.users.add(k);t.events++;
   if(e.name===outcome(product)){converted.add(k);orders++;t.outcomes++;
-   if(product==='food'&&Number.isFinite(e.p.order_gmv))gmv+=e.p.order_gmv;
-   else if(product==='wallet'&&Number.isFinite(e.p.value))gmv+=e.p.value;
+   if(product==='food'&&Number.isFinite(e.p.order_gmv)){gmv+=e.p.order_gmv;gmvCount++;}
+   else if(product==='food'&&Number.isFinite(e.p.value)&&Number.isFinite(e.p.delivery_fee)&&e.p.currency==='EUR'){gmv+=e.p.value-e.p.delivery_fee;gmvCount++;}
+   else if(product==='wallet'&&Number.isFinite(e.p.value)&&e.p.currency==='RUB'){gmv+=e.p.value;gmvCount++;}
    if(product==='food'&&[e.p.service_revenue,e.p.variable_cost,e.p.contribution_margin].every(Number.isFinite)){econ++;revenue+=e.p.service_revenue;cost+=e.p.variable_cost;margin+=e.p.contribution_margin;}
   }
  }
- return {users:users.size,sessions:sessions.size,events:events.length,converted:converted.size,orders,conversion:ratio(converted.size,users.size),gmv,econ,revenue,cost,margin,daily:[...daily].map(([date,x])=>({date,users:x.users.size,events:x.events,outcomes:x.outcomes})),counts:[...counts].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count)};
+ return {users:users.size,sessions:sessions.size,events:events.length,converted:converted.size,orders,conversion:ratio(converted.size,users.size),gmv,gmvCount,econ,revenue,cost,margin,daily:[...daily].map(([date,x])=>({date,users:x.users.size,events:x.events,outcomes:x.outcomes})),counts:[...counts].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count)};
 }
 export function segmentation(events,dimension,eventName,metric='users'){
  const m=new Map();for(const e of events){if(eventName&&e.name!==eventName)continue;const k=dimension==='event_type'?e.name:dimension==='experiment_variant'?(e.p.experiment_variant||'(нет)'):dimension==='restaurant_id'?(e.p.restaurant_id||'(нет)'):(e.u[dimension]||'(нет)');
